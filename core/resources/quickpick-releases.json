@@ -435,7 +435,7 @@
       {
         "version": "2.56.1.2",
         "url": "https://github.com/Bearsampp/module-git/releases/download/2026.12.3/bearsampp-git-2.56.1.2-2026.12.3.7z",
-        "prerelease": true
+        "prerelease": false
       },
       {
         "version": "2.56.0.3",
