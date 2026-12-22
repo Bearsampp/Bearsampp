@@ -174,45 +174,56 @@ def openrouter(messages: list[dict], max_tokens: int = 2200) -> str:
     if not key:
         raise RuntimeError("OPENROUTER_KEY is not configured for this workflow.")
 
-    body = json.dumps(
-        {
-            "model": os.environ.get("OPENROUTER_MODEL", "openrouter/free"),
-            "messages": messages,
-            "max_tokens": max_tokens,
-            "temperature": 0.2,
-        }
-    ).encode("utf-8")
-    request = Request(
-        "https://openrouter.ai/api/v1/chat/completions",
-        data=body,
-        headers={
-            "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json",
-            "HTTP-Referer": f"https://github.com/{repository()}",
-            "X-Title": "Bearsampp OpenRouter PR Assistant",
-        },
-        method="POST",
-    )
-    try:
-        with urlopen(request, timeout=90) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")[:500]
-        raise RuntimeError(f"OpenRouter request failed ({exc.code}): {detail}") from exc
-    except URLError as exc:
-        raise RuntimeError(f"OpenRouter request failed: {exc.reason}") from exc
-
-    try:
-        content = result["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError) as exc:
-        raise RuntimeError("OpenRouter returned no assistant message.") from exc
-    if isinstance(content, list):
-        content = "".join(
-            part.get("text", "") for part in content if isinstance(part, dict)
+    model = os.environ.get("OPENROUTER_MODEL", "openrouter/free")
+    for attempt in range(2):
+        body = json.dumps(
+            {
+                "model": model,
+                "messages": messages,
+                "max_tokens": max_tokens * (attempt + 1),
+                "temperature": 0.2,
+            }
+        ).encode("utf-8")
+        request = Request(
+            "https://openrouter.ai/api/v1/chat/completions",
+            data=body,
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": f"https://github.com/{repository()}",
+                "X-Title": "Bearsampp OpenRouter PR Assistant",
+            },
+            method="POST",
         )
-    if not isinstance(content, str) or not content.strip():
-        raise RuntimeError("OpenRouter returned an empty assistant message.")
-    return content.strip()
+        try:
+            with urlopen(request, timeout=90) as response:
+                result = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:500]
+            raise RuntimeError(f"OpenRouter request failed ({exc.code}): {detail}") from exc
+        except URLError as exc:
+            raise RuntimeError(f"OpenRouter request failed: {exc.reason}") from exc
+
+        try:
+            choice = result["choices"][0]
+            content = choice["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise RuntimeError("OpenRouter returned no assistant message.") from exc
+        if isinstance(content, list):
+            content = "".join(
+                part.get("text", "")
+                for part in content
+                if isinstance(part, dict) and isinstance(part.get("text"), str)
+            )
+        if isinstance(content, str) and content.strip():
+            return content.strip()
+        if attempt:
+            finish_reason = choice.get("finish_reason", "unknown")
+            returned_model = result.get("model", model)
+            raise RuntimeError(
+                "OpenRouter returned an empty assistant message after retry "
+                f"(model={returned_model}, finish_reason={finish_reason})."
+            )
 
 
 def load_event() -> dict:
