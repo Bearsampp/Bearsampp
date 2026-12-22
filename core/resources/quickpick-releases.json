@@ -233,6 +233,11 @@
     "module": "module-composer",
     "versions": [
       {
+        "version": "2.11.4",
+        "url": "https://github.com/Bearsampp/module-composer/releases/download/2026.12.22/bearsampp-composer-2.11.4-2026.12.22.7z",
+        "prerelease": true
+      },
+      {
         "version": "2.10.3",
         "url": "https://github.com/Bearsampp/module-composer/releases/download/2026.9.19/bearsampp-composer-2.10.3-2026.9.19.7z",
         "prerelease": false
