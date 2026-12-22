@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import json
 import os
 import re
@@ -29,7 +30,13 @@ REVIEW_COMMANDS = {"/review", "/agentic_review"}
 TRUSTED_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 MAX_DIFF_CHARS = 55_000
 MAX_FILE_BYTES = 250_000
-MAX_REVIEW_FINDINGS = 5
+MAX_REVIEW_FINDINGS = 10
+SECURITY_TERMS = re.compile(
+    r"\b(?:security|vulnerab\w*|injection|xss|csrf|auth(?:entication|orization)?|"
+    r"secrets?|credentials?|passwords?|permissions?|privileges?|sanitiz\w*|"
+    r"traversal|deserializ\w*|exploit\w*|ssrf|leak\w*)\b",
+    re.IGNORECASE,
+)
 REVIEW_SEVERITIES = {
     "critical": ("🔴", 4),
     "high": ("🟠", 3),
@@ -339,8 +346,73 @@ def system_prompt() -> str:
     )
 
 
+def is_test_path(path: str) -> bool:
+    candidate = PurePosixPath(path)
+    name = candidate.name.lower()
+    directories = {part.lower() for part in candidate.parts[:-1]}
+    return (
+        bool(directories & {"test", "tests", "__tests__", "spec", "specs"})
+        or name.startswith("test_")
+        or ".test." in name
+        or ".spec." in name
+        or name.endswith(
+            ("_test.py", "_test.go", "_test.rs", "test.java", "test.cs", "test.php")
+        )
+    )
+
+
+def estimate_review_effort(
+    changed_lines: dict[str, set[int]], findings: list[dict]
+) -> int:
+    line_count = sum(len(lines) for lines in changed_lines.values())
+    file_count = len(changed_lines)
+    effort = 1
+    if line_count > 40 or file_count > 3:
+        effort = 2
+    if line_count > 120 or file_count > 8:
+        effort = 3
+    if line_count > 300 or file_count > 15:
+        effort = 4
+    if line_count > 600 or file_count > 25:
+        effort = 5
+    if any(finding["severity"] in {"critical", "high"} for finding in findings):
+        effort = min(5, effort + 1)
+    return effort
+
+
+def has_security_concern(findings: list[dict]) -> bool:
+    return any(
+        SECURITY_TERMS.search(
+            f"{finding['title']} {finding['impact']} {finding['suggestion']}"
+        )
+        for finding in findings
+    )
+
+
+def review_line_link(path: str, line: int, pr: dict | None) -> str | None:
+    if not isinstance(pr, dict):
+        return None
+    head_sha = (pr.get("head") or {}).get("sha")
+    try:
+        repo = repository()
+    except RuntimeError:
+        return None
+    if not head_sha:
+        return None
+    return (
+        f"https://github.com/{repo}/blob/{head_sha}/"
+        f"{quote(path, safe='/')}#L{line}"
+    )
+
+
+def html_text(value: str) -> str:
+    return html.escape(value, quote=False)
+
+
 def format_review_response(
-    response: dict, changed_lines: dict[str, set[int]]
+    response: dict,
+    changed_lines: dict[str, set[int]],
+    pr: dict | None = None,
 ) -> str:
     summary = response.get("summary")
     findings = response.get("findings")
@@ -390,39 +462,71 @@ def format_review_response(
             finding["line"],
         )
     )
+    effort = estimate_review_effort(changed_lines, validated)
+    effort_bars = "🔵" * effort + "⚪" * (5 - effort)
+    tests_cell = (
+        "🧪&nbsp;<strong>Relevant tests</strong>: Yes"
+        if any(is_test_path(path) for path in changed_lines)
+        else "🧪&nbsp;<strong>No relevant tests</strong>"
+    )
+    security_cell = (
+        "🔒&nbsp;<strong>Security concerns</strong>: Review the findings above."
+        if has_security_concern(validated)
+        else "🔒&nbsp;<strong>No security concerns identified</strong>"
+    )
     output = [
-        "## 🤖 PR Review",
+        "## PR Reviewer Guide 🔍",
         "",
         f"> {summary.strip()}",
         "",
+        "Here are some key observations to aid the review process:",
+        "",
+        "<table>",
+        (
+            "<tr><td>⏱️&nbsp;<strong>Estimated effort to review</strong>: "
+            f"{effort} {effort_bars}</td></tr>"
+        ),
+        f"<tr><td>{tests_cell}</td></tr>",
+        f"<tr><td>{security_cell}</td></tr>",
     ]
     if validated:
-        output.append("### Findings")
-        output.append("")
+        output.append(
+            "<tr><td>⚡&nbsp;<strong>Recommended focus areas for review</strong>"
+            "<br><br>"
+        )
         for finding in validated:
             icon, _ = REVIEW_SEVERITIES[finding["severity"]]
+            heading = html_text(
+                f"{icon} {finding['severity'].title()} — {finding['title'].strip()}"
+            )
+            link = review_line_link(finding["path"], finding["line"], pr)
+            if link:
+                heading = f"<a href='{link}'><strong>{heading}</strong></a>"
+            else:
+                heading = f"<strong>{heading}</strong>"
+            location = html_text(f"{finding['path']}:{finding['line']}")
+            impact = html_text(" ".join(finding["impact"].split()))
+            suggestion = html_text(finding["suggestion"].strip())
             output.extend(
                 [
-                    f"#### {icon} {finding['severity'].title()} — {finding['title'].strip()}",
-                    "",
-                    f"**Location:** `{finding['path']}` · line {finding['line']}",
-                    "",
-                    f"**Impact:** {finding['impact'].strip()}",
-                    "",
-                    f"**Suggested fix:** {finding['suggestion'].strip()}",
+                    (
+                        f"{heading}<br>\n"
+                        f"<sub>📍 <code>{location}</code></sub><br><br>\n"
+                        f"<strong>Impact:</strong> {impact}<br><br>\n"
+                        "<details><summary><strong>Suggested fix</strong></summary>"
+                        f"\n\n{suggestion}\n\n</details>"
+                    ),
                     "",
                 ]
             )
-        output.extend(
-            [
-                f"### Result: {len(validated)} actionable finding"
-                f"{'s' if len(validated) != 1 else ''}",
-            ]
-        )
+        output.append("</td></tr>")
     else:
-        output.extend(["### Result", "", "✅ No actionable findings identified."])
+        output.append(
+            "<tr><td>✅&nbsp;<strong>No major issues detected</strong></td></tr>"
+        )
     output.extend(
         [
+            "</table>",
             "",
             "---",
             "*Automated review based on the PR diff; please verify findings against the intended behavior.*",
@@ -436,13 +540,14 @@ def response_for(
     context: str,
     argument: str = "",
     changed_lines: dict[str, set[int]] | None = None,
+    pr: dict | None = None,
 ) -> str:
     if command in REVIEW_COMMANDS:
         review_instructions = (
             "Review only for concrete bugs, regressions, or security issues introduced "
             "by this PR. Ignore hypothetical future configurations, style preferences, "
             "general maintenance advice, and issues not evidenced by the supplied diff. "
-            "Report at most 5 findings, and only when you can identify the exact "
+            "Report at most 10 findings, and only when you can identify the exact "
             "changed-file path and a line in the supplied diff hunk. Order severity as "
             "critical, high, medium, or low. Each finding must explain a real user impact "
             "and give a specific, practical fix. Keep the summary and each finding "
@@ -462,7 +567,7 @@ def response_for(
                 max_tokens=4000,
             )
         )
-        return format_review_response(response, changed_lines or {})
+        return format_review_response(response, changed_lines or {}, pr)
 
     instructions = {
         "/describe": (
@@ -676,7 +781,7 @@ def process_command(pr: dict, command: str, argument: str, event: dict):
         create_or_update_comment(pr["number"], command, result, argument)
         return
 
-    result = response_for(command, context, argument, changed_lines)
+    result = response_for(command, context, argument, changed_lines, pr)
     create_or_update_comment(pr["number"], command, result, argument)
 
 

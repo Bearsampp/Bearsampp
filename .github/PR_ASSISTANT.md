@@ -19,10 +19,11 @@ updates `/describe` and `/agentic_review` results. On a PR comment, it supports:
 PR titles, descriptions, diffs, and command arguments are sent to OpenRouter to
 generate responses.
 
-Manual `/review` and automatic `/agentic_review` comments use a structured format:
-a concise summary and up to five severity-ordered findings tied to PR diff lines,
-each with its impact and a suggested fix, or an explicit no-actionable-findings
-result.
+Manual `/review` and automatic `/agentic_review` comments use a Qodo-style
+`PR Reviewer Guide 🔍` format: a concise summary and a table with the estimated
+review effort, relevant-test and security notes, plus up to ten severity-ordered
+focus areas tied to PR diff lines, each with its impact and suggested fix. When
+there are no actionable findings, the table shows `No major issues detected`.
 
 If the free OpenRouter model returns an empty response because it spent the whole
 token budget on internal reasoning, the assistant retries with a concise-response
