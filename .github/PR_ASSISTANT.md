@@ -20,8 +20,13 @@ PR titles, descriptions, diffs, and command arguments are sent to OpenRouter to
 generate responses.
 
 Manual `/review` and automatic `/agentic_review` comments use a structured format:
-a concise summary, severity-ordered findings tied to PR diff lines, each with its
-impact and a suggested fix, or an explicit no-actionable-findings result.
+a concise summary and up to five severity-ordered findings tied to PR diff lines,
+each with its impact and a suggested fix, or an explicit no-actionable-findings
+result.
+
+If the free OpenRouter model returns an empty response because it spent the whole
+token budget on internal reasoning, the assistant retries with a concise-response
+instruction, a larger output budget, and a capped reasoning budget.
 
 The write commands require a same-repository PR and a repository collaborator.
 They use `BEARSAMPP_BOT_PAT` to commit changes so normal checks can run on the

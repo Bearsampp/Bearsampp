@@ -29,6 +29,7 @@ REVIEW_COMMANDS = {"/review", "/agentic_review"}
 TRUSTED_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 MAX_DIFF_CHARS = 55_000
 MAX_FILE_BYTES = 250_000
+MAX_REVIEW_FINDINGS = 5
 REVIEW_SEVERITIES = {
     "critical": ("🔴", 4),
     "high": ("🟠", 3),
@@ -183,12 +184,30 @@ def openrouter(messages: list[dict], max_tokens: int = 2200) -> str:
 
     model = os.environ.get("OPENROUTER_MODEL", "openrouter/free")
     for attempt in range(2):
+        budget = max_tokens if attempt == 0 else max_tokens * 2
+        request_messages = messages
+        if attempt:
+            request_messages = [
+                *messages,
+                {
+                    "role": "user",
+                    "content": (
+                        "Your previous response did not contain a usable final answer. "
+                        "Return only the concise final answer now, with no analysis, "
+                        "reasoning, or extra explanation. If JSON was requested, return "
+                        "the complete compact JSON object only."
+                    ),
+                },
+            ]
         body = json.dumps(
             {
                 "model": model,
-                "messages": messages,
-                "max_tokens": max_tokens * (attempt + 1),
+                "messages": request_messages,
+                "max_tokens": budget,
                 "temperature": 0.2,
+                "reasoning": {
+                    "max_tokens": min(2048, max(512, budget // 3)),
+                },
             }
         ).encode("utf-8")
         request = Request(
@@ -327,8 +346,10 @@ def format_review_response(
     findings = response.get("findings")
     if not isinstance(summary, str) or not summary.strip() or len(summary) > 1200:
         raise ValueError("Review response must include a concise summary.")
-    if not isinstance(findings, list) or len(findings) > 10:
-        raise ValueError("Review response must include at most 10 findings.")
+    if not isinstance(findings, list) or len(findings) > MAX_REVIEW_FINDINGS:
+        raise ValueError(
+            f"Review response must include at most {MAX_REVIEW_FINDINGS} findings."
+        )
 
     validated = []
     for finding in findings:
@@ -421,11 +442,12 @@ def response_for(
             "Review only for concrete bugs, regressions, or security issues introduced "
             "by this PR. Ignore hypothetical future configurations, style preferences, "
             "general maintenance advice, and issues not evidenced by the supplied diff. "
-            "Report a finding only when you can identify its exact changed-file path and "
-            "a line in the supplied diff hunk. Order severity as critical, high, medium, "
-            "or low. Each finding must explain a real user impact and give a specific, "
-            "practical fix. When evidence is incomplete or impact is speculative, omit "
-            "the finding. Return only a JSON object with `summary` (string) and `findings` "
+            "Report at most 5 findings, and only when you can identify the exact "
+            "changed-file path and a line in the supplied diff hunk. Order severity as "
+            "critical, high, medium, or low. Each finding must explain a real user impact "
+            "and give a specific, practical fix. Keep the summary and each finding "
+            "concise. When evidence is incomplete or impact is speculative, omit the "
+            "finding. Return only a JSON object with `summary` (string) and `findings` "
             "(array of objects with string fields `severity`, `title`, `path`, `impact`, "
             "`suggestion` and integer field `line`). Use an empty findings array when "
             "there are no actionable issues.\n\n"
@@ -437,7 +459,7 @@ def response_for(
                     {"role": "system", "content": system_prompt()},
                     {"role": "user", "content": review_instructions},
                 ],
-                max_tokens=3000,
+                max_tokens=4000,
             )
         )
         return format_review_response(response, changed_lines or {})
