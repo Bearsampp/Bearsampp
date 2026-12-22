@@ -1473,6 +1473,11 @@
     "module": "module-nodejs",
     "versions": [
       {
+        "version": "26.15.1",
+        "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2026.12.22/bearsampp-nodejs-26.15.1-2026.12.22.7z",
+        "prerelease": true
+      },
+      {
         "version": "26.11.1",
         "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2026.10.11/bearsampp-nodejs-26.11.1-2026.10.11.7z",
         "prerelease": false
@@ -1506,6 +1511,11 @@
         "version": "25.8.0",
         "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2026.3.7/bearsampp-nodejs-25.8.0-2026.3.7.7z",
         "prerelease": false
+      },
+      {
+        "version": "24.24.0",
+        "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2026.12.22/bearsampp-nodejs-24.24.0-2026.12.22.7z",
+        "prerelease": true
       },
       {
         "version": "24.21.0",
