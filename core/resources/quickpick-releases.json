@@ -3,6 +3,11 @@
     "module": "module-apache",
     "versions": [
       {
+        "version": "2.4.72",
+        "url": "https://github.com/Bearsampp/module-apache/releases/download/2026.12.21/bearsampp-apache-2.4.72-2026.12.21.7z",
+        "prerelease": true
+      },
+      {
         "version": "2.4.69",
         "url": "https://github.com/Bearsampp/module-apache/releases/download/2026.10.11/bearsampp-apache-2.4.69-2026.10.11.7z",
         "prerelease": false
@@ -82,6 +87,11 @@
   {
     "module": "module-bruno",
     "versions": [
+      {
+        "version": "4.4.0",
+        "url": "https://github.com/Bearsampp/module-bruno/releases/download/2026.11.24/bearsampp-bruno-4.4.0-2026.11.24.7z",
+        "prerelease": false
+      },
       {
         "version": "4.2.0",
         "url": "https://github.com/Bearsampp/module-bruno/releases/download/2026.9.24/bearsampp-bruno-4.2.0-2026.9.24.7z",
@@ -428,6 +438,11 @@
     "module": "module-git",
     "versions": [
       {
+        "version": "2.56.1.2",
+        "url": "https://github.com/Bearsampp/module-git/releases/download/2026.12.3/bearsampp-git-2.56.1.2-2026.12.3.7z",
+        "prerelease": false
+      },
+      {
         "version": "2.56.0.3",
         "url": "https://github.com/Bearsampp/module-git/releases/download/2026.10.23/bearsampp-git-2.56.0.3-2026.10.23.7z",
         "prerelease": false
@@ -587,6 +602,16 @@
   {
     "module": "module-mailpit",
     "versions": [
+      {
+        "version": "1.35.0",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2026.12.11/bearsampp-mailpit-1.35.0-2026.12.11.7z",
+        "prerelease": true
+      },
+      {
+        "version": "1.34.1",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2026.11.30/bearsampp-mailpit-1.34.1-2026.11.30.7z",
+        "prerelease": false
+      },
       {
         "version": "1.31.4",
         "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2026.10.4/bearsampp-mailpit-1.31.4-2026.10.4.7z",
@@ -1218,8 +1243,18 @@
     "module": "module-mysql",
     "versions": [
       {
+        "version": "26.10.0",
+        "url": "https://github.com/Bearsampp/module-mysql/releases/download/2026.11.1/bearsampp-mysql-26.10.0-2026.11.1.7z",
+        "prerelease": false
+      },
+      {
         "version": "26.7.0",
         "url": "https://github.com/Bearsampp/module-mysql/releases/download/2026.9.19/bearsampp-mysql-26.7.0-2026.9.19.7z",
+        "prerelease": false
+      },
+      {
+        "version": "9.7.4",
+        "url": "https://github.com/Bearsampp/module-mysql/releases/download/2026.11.1/bearsampp-mysql-9.7.4-2026.11.1.7z",
         "prerelease": false
       },
       {
@@ -1270,6 +1305,11 @@
       {
         "version": "9.0.1",
         "url": "https://github.com/Bearsampp/module-mysql/releases/download/2024.7.28/bearsampp-mysql-9.0.1-2024.8.7.7z",
+        "prerelease": false
+      },
+      {
+        "version": "8.4.13",
+        "url": "https://github.com/Bearsampp/module-mysql/releases/download/2026.11.1/bearsampp-mysql-8.4.13-2026.11.1.7z",
         "prerelease": false
       },
       {
@@ -1688,6 +1728,11 @@
     "module": "module-php",
     "versions": [
       {
+        "version": "8.6.0",
+        "url": "https://github.com/Bearsampp/module-php/releases/download/2026.11.24/bearsampp-php-8.6.0-2026.11.24.7z",
+        "prerelease": false
+      },
+      {
         "version": "8.6.0RC4",
         "url": "https://github.com/Bearsampp/module-php/releases/download/2026.10.22/bearsampp-php-8.6.0RC4-2026.10.22.7z",
         "prerelease": false
@@ -1705,6 +1750,11 @@
       {
         "version": "8.6.0beta3",
         "url": "https://github.com/Bearsampp/module-php/releases/download/2026.9.13/bearsampp-php-8.6.0beta3-2026.9.13.7z",
+        "prerelease": false
+      },
+      {
+        "version": "8.5.13",
+        "url": "https://github.com/Bearsampp/module-php/releases/download/2026.11.24/bearsampp-php-8.5.13-2026.11.24.7z",
         "prerelease": false
       },
       {
@@ -1755,6 +1805,11 @@
       {
         "version": "8.5.0",
         "url": "https://github.com/Bearsampp/module-php/releases/download/2025.12.7/bearsampp-php-8.5.0-2025.12.07.7z",
+        "prerelease": false
+      },
+      {
+        "version": "8.4.28",
+        "url": "https://github.com/Bearsampp/module-php/releases/download/2026.11.24/bearsampp-php-8.4.28-2026.11.24.7z",
         "prerelease": false
       },
       {
@@ -1850,6 +1905,11 @@
       {
         "version": "8.4.1",
         "url": "https://github.com/Bearsampp/module-php/releases/download/2025.2.11/bearsampp-php-8.4.1-2025.2.11.7z",
+        "prerelease": false
+      },
+      {
+        "version": "8.3.37",
+        "url": "https://github.com/Bearsampp/module-php/releases/download/2026.11.24/bearsampp-php-8.3.37-2026.11.24.7z",
         "prerelease": false
       },
       {
