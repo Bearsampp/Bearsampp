@@ -10,7 +10,7 @@ updates `/describe` and `/agentic_review` results. On a PR comment, it supports:
 
 | Command | Behavior |
 | --- | --- |
-| `/review` | Comment with actionable review findings |
+| `/review` | Post a structured review summary with severity, changed-file line references, impact, and suggested fixes |
 | `/ask <question>` | Answer a question using the PR context |
 | `/improve` | Comment with suggested improvements; does not edit code |
 | `/add_docs` | Generate a Sphinx-style file under `docs/` and commit it to the PR branch |
@@ -18,6 +18,10 @@ updates `/describe` and `/agentic_review` results. On a PR comment, it supports:
 
 PR titles, descriptions, diffs, and command arguments are sent to OpenRouter to
 generate responses.
+
+Manual `/review` and automatic `/agentic_review` comments use a structured format:
+a concise summary, severity-ordered findings tied to PR diff lines, each with its
+impact and a suggested fix, or an explicit no-actionable-findings result.
 
 The write commands require a same-repository PR and a repository collaborator.
 They use `BEARSAMPP_BOT_PAT` to commit changes so normal checks can run on the

@@ -25,9 +25,16 @@ COMMANDS = {
     "/update_changelog",
 }
 WRITE_COMMANDS = {"/add_docs", "/update_changelog"}
+REVIEW_COMMANDS = {"/review", "/agentic_review"}
 TRUSTED_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 MAX_DIFF_CHARS = 55_000
 MAX_FILE_BYTES = 250_000
+REVIEW_SEVERITIES = {
+    "critical": ("🔴", 4),
+    "high": ("🟠", 3),
+    "medium": ("🟡", 2),
+    "low": ("🔵", 1),
+}
 
 
 class APIError(RuntimeError):
@@ -241,7 +248,27 @@ def get_pull_request(number: int) -> dict:
     return api_request("GET", repo_path(f"/pulls/{number}"))
 
 
-def pull_request_context(pr: dict) -> str:
+def changed_lines_from_patch(patch: str) -> set[int]:
+    changed_lines = set()
+    current_line = None
+    for line in patch.splitlines():
+        hunk = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", line)
+        if hunk:
+            current_line = int(hunk.group(1))
+        elif current_line is None or line.startswith("\\"):
+            continue
+        elif line.startswith("+") and not line.startswith("+++"):
+            changed_lines.add(current_line)
+            current_line += 1
+        elif line.startswith("-") and not line.startswith("---"):
+            continue
+        elif line.startswith(" "):
+            changed_lines.add(current_line)
+            current_line += 1
+    return changed_lines
+
+
+def pull_request_context(pr: dict) -> tuple[str, dict[str, set[int]]]:
     number = pr["number"]
     files = []
     for page in range(1, 11):
@@ -258,8 +285,12 @@ def pull_request_context(pr: dict) -> str:
         raise RuntimeError("PR file list exceeded the 1,000-file safety limit.")
 
     chunks = []
+    changed_lines = {}
     for item in files:
         patch = item.get("patch", "[No text patch available for this file.]")
+        changed_lines[item["filename"]] = changed_lines_from_patch(
+            item.get("patch", "")
+        )
         chunks.append(
             f"### {item['filename']} ({item['status']}; "
             f"+{item['additions']}/-{item['deletions']})\n{patch}"
@@ -269,13 +300,14 @@ def pull_request_context(pr: dict) -> str:
         diff = diff[:MAX_DIFF_CHARS] + "\n[Diff truncated at the assistant context limit.]"
 
     body = pr.get("body") or "(no description)"
-    return (
+    context = (
         f"Repository: {repository()}\n"
         f"PR #{number}: {pr.get('title', '')}\n"
         f"Author: {pr.get('user', {}).get('login', '')}\n"
         f"Description:\n{body[:8000]}\n\n"
         f"Changed files and diff:\n{diff or '(no textual diff available)'}"
     )
+    return context, changed_lines
 
 
 def system_prompt() -> str:
@@ -288,21 +320,132 @@ def system_prompt() -> str:
     )
 
 
-def response_for(command: str, context: str, argument: str = "") -> str:
+def format_review_response(
+    response: dict, changed_lines: dict[str, set[int]]
+) -> str:
+    summary = response.get("summary")
+    findings = response.get("findings")
+    if not isinstance(summary, str) or not summary.strip() or len(summary) > 1200:
+        raise ValueError("Review response must include a concise summary.")
+    if not isinstance(findings, list) or len(findings) > 10:
+        raise ValueError("Review response must include at most 10 findings.")
+
+    validated = []
+    for finding in findings:
+        if not isinstance(finding, dict):
+            raise ValueError("Review findings must be JSON objects.")
+        severity = finding.get("severity")
+        title = finding.get("title")
+        path = finding.get("path")
+        line = finding.get("line")
+        impact = finding.get("impact")
+        suggestion = finding.get("suggestion")
+        if not isinstance(severity, str) or severity not in REVIEW_SEVERITIES:
+            raise ValueError("Review finding has an invalid severity.")
+        if not isinstance(title, str) or not title.strip() or len(title) > 200:
+            raise ValueError("Review finding must include a concise title.")
+        if (
+            not isinstance(path, str)
+            or path not in changed_lines
+            or isinstance(line, bool)
+            or not isinstance(line, int)
+            or line not in changed_lines[path]
+        ):
+            raise ValueError("Review finding must point to a line in the PR diff.")
+        if not isinstance(impact, str) or not impact.strip() or len(impact) > 1200:
+            raise ValueError("Review finding must explain its impact.")
+        if (
+            not isinstance(suggestion, str)
+            or not suggestion.strip()
+            or len(suggestion) > 1200
+        ):
+            raise ValueError("Review finding must include a suggested fix.")
+        validated.append(finding)
+
+    validated.sort(
+        key=lambda finding: (
+            -REVIEW_SEVERITIES[finding["severity"]][1],
+            finding["path"].lower(),
+            finding["line"],
+        )
+    )
+    output = [
+        "## 🤖 PR Review",
+        "",
+        f"> {summary.strip()}",
+        "",
+    ]
+    if validated:
+        output.append("### Findings")
+        output.append("")
+        for finding in validated:
+            icon, _ = REVIEW_SEVERITIES[finding["severity"]]
+            output.extend(
+                [
+                    f"#### {icon} {finding['severity'].title()} — {finding['title'].strip()}",
+                    "",
+                    f"**Location:** `{finding['path']}` · line {finding['line']}",
+                    "",
+                    f"**Impact:** {finding['impact'].strip()}",
+                    "",
+                    f"**Suggested fix:** {finding['suggestion'].strip()}",
+                    "",
+                ]
+            )
+        output.extend(
+            [
+                f"### Result: {len(validated)} actionable finding"
+                f"{'s' if len(validated) != 1 else ''}",
+            ]
+        )
+    else:
+        output.extend(["### Result", "", "✅ No actionable findings identified."])
+    output.extend(
+        [
+            "",
+            "---",
+            "*Automated review based on the PR diff; please verify findings against the intended behavior.*",
+        ]
+    )
+    return "\n".join(output)
+
+
+def response_for(
+    command: str,
+    context: str,
+    argument: str = "",
+    changed_lines: dict[str, set[int]] | None = None,
+) -> str:
+    if command in REVIEW_COMMANDS:
+        review_instructions = (
+            "Review only for concrete bugs, regressions, or security issues introduced "
+            "by this PR. Ignore hypothetical future configurations, style preferences, "
+            "general maintenance advice, and issues not evidenced by the supplied diff. "
+            "Report a finding only when you can identify its exact changed-file path and "
+            "a line in the supplied diff hunk. Order severity as critical, high, medium, "
+            "or low. Each finding must explain a real user impact and give a specific, "
+            "practical fix. When evidence is incomplete or impact is speculative, omit "
+            "the finding. Return only a JSON object with `summary` (string) and `findings` "
+            "(array of objects with string fields `severity`, `title`, `path`, `impact`, "
+            "`suggestion` and integer field `line`). Use an empty findings array when "
+            "there are no actionable issues.\n\n"
+            f"{context}"
+        )
+        response = parse_json_object(
+            openrouter(
+                [
+                    {"role": "system", "content": system_prompt()},
+                    {"role": "user", "content": review_instructions},
+                ],
+                max_tokens=3000,
+            )
+        )
+        return format_review_response(response, changed_lines or {})
+
     instructions = {
         "/describe": (
             "Summarize the PR's purpose, important changes, and risks in concise "
             "Markdown. Do not invent details."
-        ),
-        "/agentic_review": (
-            "Review the PR for concrete correctness issues, regressions, and security "
-            "risks. Report only actionable, high-confidence findings with file names "
-            "and reasoning. If none are found, say so plainly."
-        ),
-        "/review": (
-            "Review the PR for bugs and regressions. List only actionable findings, "
-            "ordered by severity, with file names and concise reasoning. Do not "
-            "invent issues; say when no findings are apparent."
         ),
         "/improve": (
             "Suggest a small set of specific improvements to this PR. Do not claim "
@@ -501,7 +644,7 @@ def update_changelog(pr: dict, context: str, argument: str):
 
 
 def process_command(pr: dict, command: str, argument: str, event: dict):
-    context = pull_request_context(pr)
+    context, changed_lines = pull_request_context(pr)
     if command in WRITE_COMMANDS:
         ensure_writable_pr(pr, event)
         if command == "/add_docs":
@@ -511,7 +654,7 @@ def process_command(pr: dict, command: str, argument: str, event: dict):
         create_or_update_comment(pr["number"], command, result, argument)
         return
 
-    result = response_for(command, context, argument)
+    result = response_for(command, context, argument, changed_lines)
     create_or_update_comment(pr["number"], command, result, argument)
 
 
