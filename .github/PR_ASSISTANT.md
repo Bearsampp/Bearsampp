@@ -84,6 +84,9 @@ budget. If the primary model still fails or returns nothing, it tries the free
 fallback models `z-ai/glm-5.3:free` and `google/gemma-4-31b-it:free`. Repositories
 can override the fallback list with the `OPENROUTER_FALLBACK_MODELS` environment
 variable (comma-separated model IDs); set it to `none` to disable fallbacks.
+For JSON commands, the assistant also extracts a JSON object embedded in prose
+and retries or falls back to another free model when the response is not a
+usable JSON object.
 
 The write commands require a same-repository PR and a repository collaborator.
 They use `BEARSAMPP_BOT_PAT` to commit changes so normal checks can run on the

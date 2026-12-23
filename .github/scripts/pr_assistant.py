@@ -132,14 +132,29 @@ def insert_changelog_entry(existing: str, entry: str) -> str:
 
 
 def parse_json_object(text: str) -> dict:
+    if not isinstance(text, str):
+        raise ValueError("OpenRouter response must be a JSON object.")
     candidate = text.strip()
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", candidate, re.DOTALL)
     if fenced:
-        candidate = fenced.group(1)
-    result = json.loads(candidate)
-    if not isinstance(result, dict):
+        candidate = fenced.group(1).strip()
+    try:
+        result = json.loads(candidate)
+    except json.JSONDecodeError:
+        result = None
+    if isinstance(result, dict):
+        return result
+    if result is not None:
         raise ValueError("OpenRouter response must be a JSON object.")
-    return result
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"\{", candidate):
+        try:
+            parsed, _ = decoder.raw_decode(candidate[match.start():])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict):
+            return parsed
+    raise ValueError("OpenRouter response must be a JSON object.")
 
 
 def sanitize_mentions(text: str) -> str:
@@ -223,7 +238,9 @@ def fallback_models(primary: str) -> list[str]:
     return result
 
 
-def openrouter(messages: list[dict], max_tokens: int = 2200) -> str:
+def openrouter(
+    messages: list[dict], max_tokens: int = 2200, expect_json: bool = False
+) -> str:
     key = os.environ.get("OPENROUTER_API_KEY") or os.environ.get("OPENROUTER_KEY")
     if not key:
         raise RuntimeError("OPENROUTER_KEY is not configured for this workflow.")
@@ -240,7 +257,20 @@ def openrouter(messages: list[dict], max_tokens: int = 2200) -> str:
     last_error: Exception | None = None
     for index, (model, budget, is_retry) in enumerate(attempts):
         request_messages = messages
-        if is_retry:
+        if expect_json and index > 0:
+            request_messages = [
+                *messages,
+                {
+                    "role": "user",
+                    "content": (
+                        "Your previous response did not contain a usable JSON "
+                        "object. Return only the complete compact JSON object now, "
+                        "with all required fields and no analysis, reasoning, "
+                        "markdown fences, or extra explanation."
+                    ),
+                },
+            ]
+        elif is_retry:
             request_messages = [
                 *messages,
                 {
@@ -308,7 +338,20 @@ def openrouter(messages: list[dict], max_tokens: int = 2200) -> str:
                 if isinstance(part, dict) and isinstance(part.get("text"), str)
             )
         if isinstance(content, str) and content.strip():
-            return content.strip()
+            candidate = content.strip()
+            if expect_json:
+                try:
+                    parse_json_object(candidate)
+                except ValueError:
+                    returned_model = result.get("model", model)
+                    finish_reason = choice.get("finish_reason", "unknown")
+                    last_error = RuntimeError(
+                        "OpenRouter returned invalid JSON after retries "
+                        f"(model={returned_model}, finish_reason={finish_reason}): "
+                        f"{candidate[:160]}"
+                    )
+                    continue
+            return candidate
         finish_reason = choice.get("finish_reason", "unknown")
         returned_model = result.get("model", model)
         last_error = RuntimeError(
@@ -1936,6 +1979,7 @@ def generate_response(
                     {"role": "user", "content": prompt},
                 ],
                 max_tokens=4000,
+                expect_json=True,
             )
         )
         return build_review_response(
@@ -1951,6 +1995,7 @@ def generate_response(
                     {"role": "user", "content": prompt},
                 ],
                 max_tokens=4000,
+                expect_json=True,
             )
         )
         return build_improve_response(
@@ -1966,6 +2011,7 @@ def generate_response(
                     {"role": "user", "content": prompt},
                 ],
                 max_tokens=3000,
+                expect_json=True,
             )
         )
         return build_describe_response(
@@ -2145,6 +2191,7 @@ def add_docs(pr: dict, context: str, argument: str):
                 {"role": "user", "content": prompt},
             ],
             max_tokens=3000,
+            expect_json=True,
         )
     )
     path = output.get("path")
@@ -2195,6 +2242,7 @@ def update_changelog(pr: dict, context: str, argument: str):
                 {"role": "user", "content": prompt},
             ],
             max_tokens=1200,
+            expect_json=True,
         )
     )
     entry = output.get("entry")
