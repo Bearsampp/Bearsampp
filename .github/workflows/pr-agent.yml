@@ -34,6 +34,8 @@ jobs:
         github.event.sender.type != 'Bot' &&
         (
           startsWith(github.event.comment.body, '/review') ||
+          startsWith(github.event.comment.body, '/agentic_review') ||
+          startsWith(github.event.comment.body, '/describe') ||
           startsWith(github.event.comment.body, '/ask') ||
           startsWith(github.event.comment.body, '/improve')
         )
