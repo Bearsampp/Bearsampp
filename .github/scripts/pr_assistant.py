@@ -31,7 +31,8 @@ COMMANDS = {
 WRITE_COMMANDS = {"/add_docs", "/update_changelog"}
 REVIEW_COMMANDS = {"/review", "/agentic_review"}
 TRUSTED_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
-MAX_DIFF_CHARS = 55_000
+MAX_DIFF_CHARS = 120_000
+MAX_FILE_PATCH_CHARS = 25_000
 MAX_INCREMENTAL_DIFF_CHARS = 20_000
 MAX_FILE_BYTES = 250_000
 MAX_REVIEW_FINDINGS = 10
@@ -415,17 +416,35 @@ def pull_request_context(pr: dict) -> tuple[str, dict[str, set[int]]]:
     else:
         raise RuntimeError("PR file list exceeded the 1,000-file safety limit.")
 
+    changed_lines = {
+        item["filename"]: changed_lines_from_patch(item.get("patch", ""))
+        for item in files
+    }
     chunks = []
-    changed_lines = {}
-    for item in files:
-        patch = item.get("patch", "[No text patch available for this file.]")
-        changed_lines[item["filename"]] = changed_lines_from_patch(
-            item.get("patch", "")
-        )
-        chunks.append(
+    total_chars = 0
+    for index, item in enumerate(files):
+        patch = item.get("patch") or "[No text patch available for this file.]"
+        if len(patch) > MAX_FILE_PATCH_CHARS:
+            patch = (
+                patch[:MAX_FILE_PATCH_CHARS]
+                + "\n[Patch truncated at the per-file context limit.]"
+            )
+        chunk = (
             f"### {item['filename']} ({item['status']}; "
             f"+{item['additions']}/-{item['deletions']})\n{patch}"
         )
+        if total_chars and total_chars + len(chunk) + 2 > MAX_DIFF_CHARS:
+            remaining = [entry["filename"] for entry in files[index:]]
+            chunks.append(
+                "[Diff truncated at the assistant context limit; "
+                "remaining files: "
+                + ", ".join(remaining[:50])
+                + (" ..." if len(remaining) > 50 else "")
+                + "]"
+            )
+            break
+        chunks.append(chunk)
+        total_chars += len(chunk) + 2
     diff = "\n\n".join(chunks)
     if len(diff) > MAX_DIFF_CHARS:
         diff = diff[:MAX_DIFF_CHARS] + "\n[Diff truncated at the assistant context limit.]"
@@ -1786,7 +1805,9 @@ def review_prompt(
         "issues, and medium-severity issues that have a realistic, concrete impact; "
         "include medium-severity issues when they may be important. Ignore purely "
         "stylistic preferences, hypothetical future configurations, general "
-        "maintenance advice, and issues not evidenced by the supplied diff.",
+        "maintenance advice, and issues not evidenced by the supplied diff. "
+        "Inspect every changed file systematically, including added, renamed, "
+        "configuration, and archived files, before deciding there are no findings.",
         "Report at most 10 findings, and only when you can identify the exact "
         "changed-file path and a line in the supplied diff hunk. Order severity as "
         "critical, high, medium, or low. Each finding must explain a real user impact "

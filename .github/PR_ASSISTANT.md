@@ -24,7 +24,8 @@ share one review comment and one tracking state. On a PR comment, it supports:
 | `/update_changelog` | Add one entry to an existing Markdown changelog on the PR branch |
 
 PR titles, descriptions, diffs, incremental diffs, and command arguments are
-sent to OpenRouter to generate responses.
+sent to OpenRouter to generate responses. Large diffs are capped per file and
+overall so later changed files are not dropped from the review context.
 
 ## Review output
 
