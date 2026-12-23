@@ -87,7 +87,9 @@ can override the fallback list with the `OPENROUTER_FALLBACK_MODELS` environment
 variable (comma-separated model IDs); set it to `none` to disable fallbacks.
 For JSON commands, the assistant also extracts a JSON object embedded in prose
 and retries or falls back to another free model when the response is not a
-usable JSON object.
+usable JSON object. Findings or suggestions that reference lines outside the PR
+diff are dropped when valid items remain; if a whole response fails validation,
+the assistant retries once with the validation error.
 
 The write commands require a same-repository PR and a repository collaborator.
 They use `BEARSAMPP_BOT_PAT` to commit changes so normal checks can run on the

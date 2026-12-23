@@ -1962,6 +1962,108 @@ def describe_prompt(
     return "\n\n".join(parts)
 
 
+def filter_review_response(response: dict, changed_lines: dict[str, set[int]]) -> dict:
+    summary = response.get("summary")
+    if (
+        not isinstance(summary, str)
+        or not summary.strip()
+        or len(summary) > 1200
+    ):
+        raise ValueError("Review response must include a concise summary.")
+    findings = response.get("findings")
+    if not isinstance(findings, list):
+        raise ValueError("Review response must include a findings array.")
+    valid = []
+    dropped = 0
+    for finding in findings:
+        try:
+            validate_review_finding(finding, changed_lines)
+        except ValueError:
+            dropped += 1
+            continue
+        valid.append(finding)
+    if dropped:
+        print(
+            "::warning::Dropped "
+            f"{dropped} review finding(s) that did not point to a line in the PR diff.",
+            file=sys.stderr,
+        )
+    if findings and not valid:
+        raise ValueError("Review findings did not point to a line in the PR diff.")
+    if len(valid) > MAX_REVIEW_FINDINGS:
+        raise ValueError(
+            f"Review response must include at most {MAX_REVIEW_FINDINGS} findings."
+        )
+    return {**response, "findings": valid}
+
+
+def filter_improve_response(
+    response: dict, changed_lines: dict[str, set[int]]
+) -> dict:
+    suggestions = response.get("suggestions")
+    if not isinstance(suggestions, list):
+        raise ValueError("Improve response must include a suggestions array.")
+    valid = []
+    dropped = 0
+    for item in suggestions:
+        try:
+            validate_improve_suggestion(item, changed_lines)
+        except ValueError:
+            dropped += 1
+            continue
+        valid.append(item)
+    if dropped:
+        print(
+            "::warning::Dropped "
+            f"{dropped} improve suggestion(s) that did not point to a line in the PR diff.",
+            file=sys.stderr,
+        )
+    if suggestions and not valid:
+        raise ValueError(
+            "Improve suggestions did not point to a line in the PR diff."
+        )
+    if len(valid) > MAX_IMPROVE_SUGGESTIONS:
+        raise ValueError(
+            f"Improve response must include at most {MAX_IMPROVE_SUGGESTIONS} suggestions."
+        )
+    return {**response, "suggestions": valid}
+
+
+def validated_json_completion(
+    prompt: str, max_tokens: int, normalize, label: str
+) -> dict:
+    messages = [
+        {"role": "system", "content": system_prompt()},
+        {"role": "user", "content": prompt},
+    ]
+    response = parse_json_object(
+        openrouter(messages, max_tokens=max_tokens, expect_json=True)
+    )
+    try:
+        return normalize(response)
+    except ValueError as error:
+        print(
+            f"::warning::{label} response failed validation ({error}); retrying once.",
+            file=sys.stderr,
+        )
+        correction = (
+            f"Your previous JSON response failed validation: {error}\n"
+            "Return only a corrected compact JSON object. Every finding or suggestion "
+            "must reference an exact changed-file path and a line shown in the supplied "
+            "diff. Reuse existing ids for unchanged findings/suggestions. Do not invent "
+            "paths or line numbers."
+        )
+        retry_messages = [
+            *messages,
+            {"role": "assistant", "content": json.dumps(response, ensure_ascii=False)},
+            {"role": "user", "content": correction},
+        ]
+        retry_response = parse_json_object(
+            openrouter(retry_messages, max_tokens=max_tokens, expect_json=True)
+        )
+        return normalize(retry_response)
+
+
 def generate_response(
     command: str,
     context: str,
@@ -1993,15 +2095,11 @@ def generate_response(
 
     if command in REVIEW_COMMANDS:
         prompt = review_prompt(context, argument, prompt_state, incremental_diff)
-        response = parse_json_object(
-            openrouter(
-                [
-                    {"role": "system", "content": system_prompt()},
-                    {"role": "user", "content": prompt},
-                ],
-                max_tokens=4000,
-                expect_json=True,
-            )
+        response = validated_json_completion(
+            prompt,
+            4000,
+            lambda value: filter_review_response(value, changed_lines),
+            "Review",
         )
         return build_review_response(
             response, changed_lines, pr, state, incremental_meta
@@ -2009,15 +2107,11 @@ def generate_response(
 
     if command == "/improve":
         prompt = improve_prompt(context, argument, prompt_state, incremental_diff)
-        response = parse_json_object(
-            openrouter(
-                [
-                    {"role": "system", "content": system_prompt()},
-                    {"role": "user", "content": prompt},
-                ],
-                max_tokens=4000,
-                expect_json=True,
-            )
+        response = validated_json_completion(
+            prompt,
+            4000,
+            lambda value: filter_improve_response(value, changed_lines),
+            "Improve",
         )
         return build_improve_response(
             response, changed_lines, pr, state, incremental_meta
