@@ -380,8 +380,19 @@ def get_pull_request(number: int) -> dict:
     return api_request("GET", repo_path(f"/pulls/{number}"))
 
 
-def changed_lines_from_patch(patch: str) -> set[int]:
-    changed_lines = set()
+class DiffLines(dict):
+    def __init__(
+        self,
+        *args,
+        line_texts: dict[str, dict[int, str]] | None = None,
+        **kwargs,
+    ):
+        super().__init__(*args, **kwargs)
+        self.line_texts = line_texts or {}
+
+
+def changed_line_texts_from_patch(patch: str) -> dict[int, str]:
+    line_texts = {}
     current_line = None
     for line in patch.splitlines():
         hunk = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", line)
@@ -390,14 +401,18 @@ def changed_lines_from_patch(patch: str) -> set[int]:
         elif current_line is None or line.startswith("\\"):
             continue
         elif line.startswith("+") and not line.startswith("+++"):
-            changed_lines.add(current_line)
+            line_texts[current_line] = line[1:].strip()
             current_line += 1
         elif line.startswith("-") and not line.startswith("---"):
             continue
         elif line.startswith(" "):
-            changed_lines.add(current_line)
+            line_texts[current_line] = line[1:].strip()
             current_line += 1
-    return changed_lines
+    return line_texts
+
+
+def changed_lines_from_patch(patch: str) -> set[int]:
+    return set(changed_line_texts_from_patch(patch))
 
 
 def pull_request_context(pr: dict) -> tuple[str, dict[str, set[int]]]:
@@ -416,10 +431,13 @@ def pull_request_context(pr: dict) -> tuple[str, dict[str, set[int]]]:
     else:
         raise RuntimeError("PR file list exceeded the 1,000-file safety limit.")
 
-    changed_lines = {
-        item["filename"]: changed_lines_from_patch(item.get("patch", ""))
-        for item in files
-    }
+    changed_lines = {}
+    line_texts = {}
+    for item in files:
+        texts = changed_line_texts_from_patch(item.get("patch", ""))
+        line_texts[item["filename"]] = texts
+        changed_lines[item["filename"]] = set(texts)
+    changed_lines = DiffLines(changed_lines, line_texts=line_texts)
     chunks = []
     total_chars = 0
     for index, item in enumerate(files):
@@ -969,6 +987,46 @@ def sanitize_previous_fixed_list(value, kind: str) -> list[dict]:
     return result
 
 
+def normalize_line_text(text: str) -> str:
+    return " ".join(str(text).split())
+
+
+def snap_line_to_text(
+    path: str,
+    line: int,
+    raw_text,
+    changed_lines: dict[str, set[int]],
+) -> int:
+    if not isinstance(raw_text, str) or not raw_text.strip():
+        return line
+    line_texts = getattr(changed_lines, "line_texts", None)
+    if not isinstance(line_texts, dict):
+        return line
+    file_texts = line_texts.get(path)
+    valid_lines = changed_lines.get(path, set())
+    if not isinstance(file_texts, dict) or not valid_lines:
+        return line
+    variants = [normalize_line_text(raw_text)]
+    stripped = raw_text.strip()
+    if stripped[:1] in {"+", "-", " "} and stripped[1:].strip():
+        variants.append(normalize_line_text(stripped[1:]))
+    variants = [variant for variant in dict.fromkeys(variants) if variant]
+    if not variants:
+        return line
+    if line in valid_lines:
+        current = normalize_line_text(file_texts.get(line, ""))
+        if current in variants:
+            return line
+    matches = [
+        number
+        for number, text in file_texts.items()
+        if number in valid_lines and normalize_line_text(text) in variants
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    return line
+
+
 def validate_review_finding(finding, changed_lines: dict[str, set[int]]) -> dict:
     if not isinstance(finding, dict):
         raise ValueError("Review findings must be JSON objects.")
@@ -987,8 +1045,10 @@ def validate_review_finding(finding, changed_lines: dict[str, set[int]]) -> dict
         or path not in changed_lines
         or isinstance(line, bool)
         or not isinstance(line, int)
-        or line not in changed_lines[path]
     ):
+        raise ValueError("Review finding must point to a line in the PR diff.")
+    line = snap_line_to_text(path, line, finding.get("line_text"), changed_lines)
+    if line not in changed_lines[path]:
         raise ValueError("Review finding must point to a line in the PR diff.")
     if not isinstance(impact, str) or not impact.strip() or len(impact) > 1200:
         raise ValueError("Review finding must explain its impact.")
@@ -1313,8 +1373,10 @@ def validate_improve_suggestion(
         or path not in changed_lines
         or isinstance(line, bool)
         or not isinstance(line, int)
-        or line not in changed_lines[path]
     ):
+        raise ValueError("Improve suggestion must point to a line in the PR diff.")
+    line = snap_line_to_text(path, line, finding.get("line_text"), changed_lines)
+    if line not in changed_lines[path]:
         raise ValueError("Improve suggestion must point to a line in the PR diff.")
     if not isinstance(impact, str) or not impact.strip() or len(impact) > 1200:
         raise ValueError("Improve suggestion must explain its impact.")
@@ -1815,13 +1877,20 @@ def review_prompt(
         "concise. Do not omit a real medium-severity issue merely because it is not "
         "high or critical. When evidence is incomplete or impact is purely "
         "speculative, omit the finding.",
+        "Line numbers must be the exact new-file line number from the diff hunk "
+        "header (`@@ ... +start,count @@`) plus the lines that follow it. Do not "
+        "estimate or count from the start of the file. For each finding, set "
+        "`line_text` to the exact content of that line inside the diff, without the "
+        "leading `+`, `-`, or space prefix.",
         "Return only a JSON object with: `summary` (string); `effort` (integer 1-5 "
-        "estimating review effort); `score` (integer 0-100); `relevant_tests` "
-        "(boolean); `security_concerns` (\"No\" or a short explanation); `findings` "
-        "(array of objects with string fields `severity`, `category`, `title`, "
-        "`path`, `impact`, `suggestion`, optional string `id`, and integer field "
-        "`line`); and `resolved` (array of objects with string fields `id` and "
-        "`evidence`). Use empty findings and resolved arrays when applicable.",
+        "estimating review effort); `score` (integer 0-100 rating overall PR merge "
+        "readiness, where 100 is clean and ready to merge and lower scores mean more "
+        "or more severe findings); `relevant_tests` (boolean); `security_concerns` "
+        "(\"No\" or a short explanation); `findings` (array of objects with string "
+        "fields `severity`, `category`, `title`, `path`, `impact`, `suggestion`, "
+        "`line_text`, optional string `id`, and integer field `line`); and `resolved` "
+        "(array of objects with string fields `id` and `evidence`). Use empty findings "
+        "and resolved arrays when applicable.",
     ]
     if previous_open:
         fields = (
@@ -1882,13 +1951,17 @@ def improve_prompt(
         "correctness, security, reliability, performance, maintainability, or tests. "
         "Do not claim to edit code. Ignore pure style preferences and hypothetical "
         "concerns not evidenced by the diff. Every suggestion must point to an exact "
-        "changed-file path and a line in the supplied diff hunk. Order suggestions by "
+        "changed-file path and a line in the supplied diff hunk. Line numbers must "
+        "be the exact new-file line number from the diff hunk header plus the lines "
+        "that follow it; also provide `line_text` with the exact content of that "
+        "line without the leading `+`, `-`, or space prefix. Order suggestions by "
         "importance score descending.",
         "Return only a JSON object with: `suggestions` (array of objects with string "
-        "fields `category`, `title`, `path`, `impact`, `score_why`, optional string "
-        "`id`, `existing_code`, `improved_code`, integer field `line`, and integer "
-        "`score` from 1-10); and `resolved` (array of objects with string fields "
-        "`id` and `evidence` for previous suggestions that are now fixed).",
+        "fields `category`, `title`, `path`, `line_text`, `impact`, `score_why`, "
+        "optional string `id`, `existing_code`, `improved_code`, integer field "
+        "`line`, and integer `score` from 1-10); and `resolved` (array of objects "
+        "with string fields `id` and `evidence` for previous suggestions that are now "
+        "fixed).",
     ]
     if previous_open:
         fields = (
@@ -2049,9 +2122,10 @@ def validated_json_completion(
         correction = (
             f"Your previous JSON response failed validation: {error}\n"
             "Return only a corrected compact JSON object. Every finding or suggestion "
-            "must reference an exact changed-file path and a line shown in the supplied "
-            "diff. Reuse existing ids for unchanged findings/suggestions. Do not invent "
-            "paths or line numbers."
+            "must reference an exact changed-file path and the exact line number and "
+            "line_text shown in the supplied diff hunk. Reuse existing ids for "
+            "unchanged findings/suggestions. Do not invent paths, line numbers, or "
+            "line text."
         )
         retry_messages = [
             *messages,
