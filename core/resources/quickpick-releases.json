@@ -691,6 +691,111 @@
         "version": "1.27.11",
         "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.11.23/bearsampp-mailpit-1.27.11-2025.11.23.7z",
         "prerelease": false
+      },
+      {
+        "version": "1.27.10",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.10.14/bearsampp-mailpit-1.27.10-2025.10.14.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.27.9",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.10.2/bearsampp-mailpit-1.27.9-2025.10.2.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.27.5",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.8.16/bearsampp-mailpit-1.27.5-2025.8.16.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.27.0",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.6.29/bearsampp-mailpit-1.27.0-2025.6.29.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.26.0",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.6.7/bearsampp-mailpit-1.26.0-2025.6.7.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.24.2",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.5.6/bearsampp-mailpit-1.24.2-2025.5.6.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.24.1",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.4.22/bearsampp-mailpit-1.24.1-2025.4.22.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.23.0",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.3.5/bearsampp-mailpit-1.23.0-2025.3.5.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.22.3",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.2.18/bearsampp-mailpit-1.22.3-2025.2.18.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.22.2",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.2.9/bearsampp-mailpit-1.22.2-2025.2.9.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.22.0",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2025.1.30/bearsampp-mailpit-1.22.0-2025.1.30.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.21.7",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2024.12.14/bearsampp-mailpit-1.21.7-2024.12.14.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.21.6",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2024.12.9/bearsampp-mailpit-1.21.6-2024.12.9.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.21.5",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2024.12.1/bearsampp-mailpit-1.21.5-2024.12.1.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.21.1",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2024.11.2/bearsampp-mailpit-1.21.1-2024.11.2.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.20.7",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2024.10.19/bearsampp-mailpit-1.20.7-2024.10.19.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.20.6",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2024.10.16/bearsampp-mailpit-1.20.6-2024.10.16.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.20.5",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2024.9.25/bearsampp-mailpit-1.20.5-2024.9.27.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.20.4",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2024.9.5/bearsampp-mailpit-1.20.4-2024.9.5.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.20.3",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2024.9.1/bearsampp-mailpit-1.20.3-2024.9.1.7z",
+        "prerelease": false
+      },
+      {
+        "version": "1.18.7",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2024.6.25/bearsampp-mailpit-1.18.7-2024.6.25.7z",
+        "prerelease": false
       }
     ]
   },
@@ -1513,6 +1618,11 @@
         "prerelease": false
       },
       {
+        "version": "25.2.1",
+        "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2025.11.23/bearsampp-nodejs-25.2.1-2025.11.23.7z",
+        "prerelease": false
+      },
+      {
         "version": "24.24.0",
         "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2026.12.22/bearsampp-nodejs-24.24.0-2026.12.22.7z",
         "prerelease": false
@@ -1530,6 +1640,11 @@
       {
         "version": "24.14.0",
         "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2026.3.7/bearsampp-nodejs-24.14.0-2026.3.7.7z",
+        "prerelease": false
+      },
+      {
+        "version": "24.11.1",
+        "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2025.11.23/bearsampp-nodejs-24.11.1-2025.11.23.7z",
         "prerelease": false
       },
       {
@@ -1653,6 +1768,11 @@
         "prerelease": false
       },
       {
+        "version": "19.9.0",
+        "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2023.4.19/bearsampp-nodejs-19.9.0-2023.4.19.7z",
+        "prerelease": false
+      },
+      {
         "version": "19.0",
         "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2022.10.28/bearsampp-nodejs-19.0-2022.10.28.7z",
         "prerelease": false
@@ -1665,6 +1785,11 @@
       {
         "version": "18.17",
         "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2023.7.23/bearsampp-nodejs-18.17-2023.7.23.7z",
+        "prerelease": false
+      },
+      {
+        "version": "18.16.0",
+        "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2023.4.19/bearsampp-nodejs-18.16.0-2023.4.19.7z",
         "prerelease": false
       },
       {
@@ -1705,6 +1830,11 @@
       {
         "version": "16.17.1",
         "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2022.09.28/bearsampp-nodejs-16.17.1-2022.09.24.7z",
+        "prerelease": false
+      },
+      {
+        "version": "13.12.0",
+        "url": "https://github.com/Bearsampp/module-nodejs/releases/download/2022.07.15/bearsampp-nodejs-13.12.0-2022.07.15.7z",
         "prerelease": false
       }
     ]
