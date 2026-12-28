@@ -1,10 +1,11 @@
 name: OpenRouter PR Assistant
 
+# Temporarily disabled while Qodo Merge handles PR reviews.
+# To re-enable, restore the pull_request_target and issue_comment triggers
+# and the original job conditions from git history.
+
 on:
-  pull_request_target:
-    types: [opened, reopened, ready_for_review, synchronize]
-  issue_comment:
-    types: [created]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,7 +14,7 @@ permissions:
 
 jobs:
   automatic-pr-commands:
-    if: ${{ github.event_name == 'pull_request_target' && github.event.sender.type != 'Bot' }}
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,19 +28,7 @@ jobs:
         run: python3 .github/scripts/pr_assistant.py
 
   comment-commands:
-    if: >-
-      ${{
-        github.event_name == 'issue_comment' &&
-        github.event.issue.pull_request &&
-        github.event.sender.type != 'Bot' &&
-        (
-          startsWith(github.event.comment.body, '/review') ||
-          startsWith(github.event.comment.body, '/agentic_review') ||
-          startsWith(github.event.comment.body, '/describe') ||
-          startsWith(github.event.comment.body, '/ask') ||
-          startsWith(github.event.comment.body, '/improve')
-        )
-      }}
+    if: ${{ false }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -57,17 +46,7 @@ jobs:
         run: python3 .github/scripts/pr_assistant.py
 
   write-commands:
-    if: >-
-      ${{
-        github.event_name == 'issue_comment' &&
-        github.event.issue.pull_request &&
-        github.event.sender.type != 'Bot' &&
-        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
-        (
-          startsWith(github.event.comment.body, '/add_docs') ||
-          startsWith(github.event.comment.body, '/update_changelog')
-        )
-      }}
+    if: ${{ false }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
