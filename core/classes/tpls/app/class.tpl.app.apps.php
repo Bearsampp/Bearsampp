@@ -59,6 +59,11 @@ class TplAppApps
                 $bearsamppLang->getValue(Lang::PHPPGADMIN),
                 'phppgadmin/',
                 true
+            ) . PHP_EOL .
+            TplAestan::getItemLink(
+                'Image Converter',
+                'ImageConverter',
+                true
             );
     }
 }
