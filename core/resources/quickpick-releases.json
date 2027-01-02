@@ -5,7 +5,7 @@
       {
         "version": "2.4.72",
         "url": "https://github.com/Bearsampp/module-apache/releases/download/2026.12.21/bearsampp-apache-2.4.72-2026.12.21.7z",
-        "prerelease": false
+        "prerelease": true
       },
       {
         "version": "2.4.69",
@@ -235,7 +235,7 @@
       {
         "version": "2.11.4",
         "url": "https://github.com/Bearsampp/module-composer/releases/download/2026.12.22/bearsampp-composer-2.11.4-2026.12.22.7z",
-        "prerelease": false
+        "prerelease": true
       },
       {
         "version": "2.10.3",
@@ -2355,12 +2355,12 @@
       {
         "version": "19.0",
         "url": "https://github.com/Bearsampp/module-postgresql/releases/download/2026.12.22/bearsampp-postgresql-19.0-2026.12.22.7z",
-        "prerelease": false
+        "prerelease": true
       },
       {
         "version": "18.7",
         "url": "https://github.com/Bearsampp/module-postgresql/releases/download/2026.12.22/bearsampp-postgresql-18.7-2026.12.22.7z",
-        "prerelease": false
+        "prerelease": true
       },
       {
         "version": "18.6",
@@ -2385,7 +2385,7 @@
       {
         "version": "17.12",
         "url": "https://github.com/Bearsampp/module-postgresql/releases/download/2026.12.22/bearsampp-postgresql-17.12-2026.12.22.7z",
-        "prerelease": false
+        "prerelease": true
       },
       {
         "version": "17.11",
@@ -2435,7 +2435,7 @@
       {
         "version": "16.16",
         "url": "https://github.com/Bearsampp/module-postgresql/releases/download/2026.12.22/bearsampp-postgresql-16.16-2026.12.22.7z",
-        "prerelease": false
+        "prerelease": true
       },
       {
         "version": "16.15",
@@ -2485,7 +2485,7 @@
       {
         "version": "15.20",
         "url": "https://github.com/Bearsampp/module-postgresql/releases/download/2026.12.22/bearsampp-postgresql-15.20-2026.12.22.7z",
-        "prerelease": false
+        "prerelease": true
       },
       {
         "version": "15.19",
@@ -2545,7 +2545,7 @@
       {
         "version": "14.25",
         "url": "https://github.com/Bearsampp/module-postgresql/releases/download/2026.12.22/bearsampp-postgresql-14.25-2026.12.22.7z",
-        "prerelease": false
+        "prerelease": true
       },
       {
         "version": "14.24",
