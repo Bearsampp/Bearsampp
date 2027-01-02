@@ -608,6 +608,11 @@
     "module": "module-mailpit",
     "versions": [
       {
+        "version": "1.35.2",
+        "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2027.1.2/bearsampp-mailpit-1.35.2-2027.1.2.7z",
+        "prerelease": true
+      },
+      {
         "version": "1.35.0",
         "url": "https://github.com/Bearsampp/module-mailpit/releases/download/2026.12.11/bearsampp-mailpit-1.35.0-2026.12.11.7z",
         "prerelease": true
