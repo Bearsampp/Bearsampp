@@ -154,6 +154,12 @@ class Util
             return;
         }
 
+        // Redact database root passwords written into application config files
+        // so they never land in cleartext logs.
+        $redactPwd = static function ($text) {
+            return preg_replace('/(RootPwd\s*=\s*).*$/i', '$1***;', trim($text));
+        };
+
         foreach ($lines as $nb => $line) {
             // Preserve original line ending if present in $line
             if (preg_match("/\r\n$/", $line)) {
@@ -177,8 +183,8 @@ class Util
                     }
                     Log::trace('Replace in file ' . $path . ' :');
                     Log::trace('## line_num: ' . trim($nb));
-                    Log::trace('## old: ' . trim($line));
-                    Log::trace('## new: ' . trim($currentReplace));
+                    Log::trace('## old: ' . $redactPwd($line));
+                    Log::trace('## new: ' . $redactPwd($currentReplace));
 
                     fwrite($fp, rtrim($currentReplace, "\r\n") . $ending);
 

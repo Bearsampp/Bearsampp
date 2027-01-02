@@ -241,6 +241,7 @@ class Lang
     const VHOST_EXP_LABEL = 'vhostExpLabel';
     const VHOST_DOC_ROOT_PATH = 'vhostDocRootPath';
     const VHOST_NOT_VALID_DOMAIN = 'vhostNotValidDomain';
+    const APACHE_PATH_NOT_VALID = 'apachePathNotValid';
     const VHOST_ALREADY_EXISTS = 'vhostAlreadyExists';
     const VHOST_CREATED = 'vhostCreated';
     const VHOST_CREATED_ERROR = 'vhostCreatedError';
@@ -678,6 +679,7 @@ class Lang
             self::VHOST_EXP_LABEL,
             self::VHOST_DOC_ROOT_PATH,
             self::VHOST_NOT_VALID_DOMAIN,
+            self::APACHE_PATH_NOT_VALID,
             self::VHOST_ALREADY_EXISTS,
             self::VHOST_CREATED,
             self::VHOST_CREATED_ERROR,

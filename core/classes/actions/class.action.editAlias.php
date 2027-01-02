@@ -198,6 +198,13 @@ class ActionEditAlias extends ActionDialogBase
             ];
         }
 
+        if (!Validator::isValidApachePath($values['dest'])) {
+            return [
+                'valid' => false,
+                'error' => sprintf($bearsamppLang->getValue(Lang::APACHE_PATH_NOT_VALID), $values['dest'])
+            ];
+        }
+
         return ['valid' => true];
     }
 

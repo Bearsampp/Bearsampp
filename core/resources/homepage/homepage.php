@@ -132,7 +132,7 @@ echo htmlspecialchars($bearsamppLang->getValue(Lang::LOCALE), ENT_QUOTES, 'UTF-8
 		echo APP_TITLE . ' ' . $bearsamppCore->getAppVersion(); ?></title>
 	
 	<script nonce="<?php echo Csrf::getCspNonce(); ?>">
-		var AJAX_URL = "<?php echo Path::getWebResourcesUrl(); ?>/ajax.php";
+		var AJAX_URL = <?php echo json_encode(Path::getWebResourcesUrl() . '/ajax.php', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 		
 		// Protocol-relative URL handling for HTTPS and custom vhosts
 		if (AJAX_URL.startsWith('http://localhost') || AJAX_URL.startsWith('https://localhost')) {

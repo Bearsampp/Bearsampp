@@ -509,8 +509,8 @@ class QuickPick
 					
 					// Build and launch the reload command detached from this request.
 					// Leading "" is the (empty) window title required by cmd.exe "start".
-					$reloadCmd = '"" "' . Path::getPhpExe() . '" "'
-						. Path::getCorePath() . '/' . Core::isRoot_FILE . '" '
+					$reloadCmd = '"" "' . Sanitizer::sanitizeQuotedBatchValue(Path::getPhpExe()) . '" "'
+						. Sanitizer::sanitizeQuotedBatchValue(Path::getCorePath() . '/' . Core::isRoot_FILE) . '" '
 						. Action::RELOAD;
 					Log::debug('Launching reload command: ' . $reloadCmd);
 					CommandRunner::background($reloadCmd);

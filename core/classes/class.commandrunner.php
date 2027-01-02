@@ -219,6 +219,14 @@ class CommandRunner
      */
     public static function background(string $command): void
     {
+        // A single CR/LF or other control char would let the caller break out of
+        // the command string and append arbitrary lines for cmd.exe to execute.
+        if (preg_match('/[\x00-\x1F\x7F]/', $command) === 1) {
+            self::writeLog('CommandRunner::background: refusing command containing control characters');
+
+            return;
+        }
+
         self::writeLog('CommandRunner::background: ' . $command);
         pclose(popen('start /B ' . $command, 'r'));
     }
@@ -237,6 +245,12 @@ class CommandRunner
      */
     public static function shellExec(string $command): ?string
     {
+        if (preg_match('/[\x00-\x1F\x7F]/', $command) === 1) {
+            self::writeLog('CommandRunner::shellExec: refusing command containing control characters');
+
+            return null;
+        }
+
         self::writeLog('CommandRunner::shellExec: ' . $command);
 
         return shell_exec($command);

@@ -312,4 +312,74 @@ abstract class Module
         return is_dir($this->currentPath);
     }
 
+    /**
+     * Creates a temporary MySQL/MariaDB client option file holding connection
+     * credentials so they never appear in a generated .bat script, process
+     * command line or log file.
+     *
+     * The file is meant to be passed as the first option via
+     * --defaults-extra-file= and deleted by the caller immediately after the
+     * command completes. Values are rejected if they could break out of the
+     * option-file line syntax, and backslashes are doubled because MySQL option
+     * files interpret backslash escapes.
+     *
+     * @param   string  $user      The client user name.
+     * @param   string  $password  The client password.
+     * @param   string  $prefix    A short identifier for the temporary file name.
+     *
+     * @return string|false The absolute option file path, or false on failure.
+     */
+    protected function createClientDefaultsFile($user, $password, $prefix)
+    {
+        $user     = (string)$user;
+        $password = (string)$password;
+
+        // A value is always written after "user=" or "password=" on its own
+        // line, so only line/control characters could break out of the option
+        // file syntax. Config::replaceAll() already forbids these; this is
+        // defense in depth for direct callers too.
+        if (preg_match('/[\x00-\x1F\x7F]/', $user . $password) === 1) {
+            return false;
+        }
+
+        $tmpDir = Path::getTmpPath();
+        if (!is_string($tmpDir) || $tmpDir === '' || !is_dir($tmpDir)) {
+            return false;
+        }
+
+        $path    = $tmpDir . '/bearsampp-' . preg_replace('/[^a-zA-Z0-9_-]/', '', $prefix) . '-' . bin2hex(random_bytes(8)) . '.cnf';
+        $escape  = static function ($value) {
+            $value = str_replace('\\', '\\\\', $value);
+            $value = str_replace('"', '\\"', $value);
+            return '"' . $value . '"';
+        };
+        $content = '[client]' . PHP_EOL;
+        if ($user !== '') {
+            $content .= 'user=' . $escape($user) . PHP_EOL;
+        }
+        if ($password !== '') {
+            $content .= 'password=' . $escape($password) . PHP_EOL;
+        }
+
+        if (file_put_contents($path, $content, LOCK_EX) === false) {
+            return false;
+        }
+        @chmod($path, 0600);
+
+        return $path;
+    }
+
+    /**
+     * Removes a temporary client option file created by createClientDefaultsFile().
+     *
+     * @param   string|null  $path  The option file path.
+     *
+     * @return void
+     */
+    protected function deleteClientDefaultsFile($path)
+    {
+        if (is_string($path) && $path !== '') {
+            @unlink($path);
+        }
+    }
 }

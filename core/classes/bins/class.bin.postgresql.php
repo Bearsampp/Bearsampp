@@ -340,7 +340,16 @@ class BinPostgresql extends Module
             return false;
         }
 
-        $dbLink = @pg_connect('host=' . APP_LOCALHOST . " port=$port user={$this->rootUser} password={$this->rootPwd}");
+        // Quote/escape values so spaces, quotes or backslashes in the root
+        // credentials cannot inject additional libpq connection parameters.
+        $quoteConnValue = static function ($value) {
+            return "'" . str_replace(array('\\', "'"), array('\\\\', "\\'"), (string)$value) . "'";
+        };
+        $connString = 'host=' . APP_LOCALHOST
+            . ' port=' . (int)$port
+            . ' user=' . $quoteConnValue($this->rootUser)
+            . ' password=' . $quoteConnValue($this->rootPwd);
+        $dbLink = @pg_connect($connString);
         if (!$dbLink) {
             $lastError = error_get_last();
             $errorMsg  = $lastError ? $lastError['message'] : 'Unknown error';

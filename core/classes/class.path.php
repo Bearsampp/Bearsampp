@@ -432,7 +432,7 @@ class Path
         global $bearsamppBins;
         $isHttps = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
         $scheme  = $isHttps ? 'https://' : 'http://';
-        $host    = (isset($_SERVER['SERVER_NAME'])) ? $_SERVER['SERVER_NAME'] : 'localhost';
+        $host    = Csrf::getSafeRequestHost();
 
         $port = 80;
         if (isset($bearsamppBins) && $bearsamppBins->getApache() !== null) {
@@ -1211,7 +1211,7 @@ class Path
         $request = self::getWebResourcesPath();
         $isHttps = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
         $scheme  = $isHttps ? 'https://' : 'http://';
-        $host    = (isset($_SERVER['SERVER_NAME'])) ? $_SERVER['SERVER_NAME'] : 'localhost';
+        $host    = Csrf::getSafeRequestHost();
 
         $port = 80;
         if (isset($bearsamppBins) && $bearsamppBins->getApache() !== null) {

@@ -117,15 +117,15 @@ class AppPhpmyadmin extends Module
         if ($bearsamppBins->getMysql()->isEnable()) {
             Util::replaceInFile($this->getConf(), array(
                 '/^\$mysqlPort\s=\s(\d+)/' => '$mysqlPort = ' . $bearsamppBins->getMysql()->getPort() . ';',
-                '/^\$mysqlRootUser\s=\s/'  => '$mysqlRootUser = \'' . $bearsamppBins->getMysql()->getRootUser() . '\';',
-                '/^\$mysqlRootPwd\s=\s/'   => '$mysqlRootPwd = \'' . $bearsamppBins->getMysql()->getRootPwd() . '\';'
+                '/^\$mysqlRootUser\s=\s/'  => '$mysqlRootUser = ' . var_export($bearsamppBins->getMysql()->getRootUser(), true) . ';',
+                '/^\$mysqlRootPwd\s=\s/'   => '$mysqlRootPwd = ' . var_export($bearsamppBins->getMysql()->getRootPwd(), true) . ';'
             ));
         }
         if ($bearsamppBins->getMariadb()->isEnable()) {
             Util::replaceInFile($this->getConf(), array(
                 '/^\$mariadbPort\s=\s(\d+)/' => '$mariadbPort = ' . $bearsamppBins->getMariadb()->getPort() . ';',
-                '/^\$mariadbRootUser\s=\s/'  => '$mariadbRootUser = \'' . $bearsamppBins->getMariadb()->getRootUser() . '\';',
-                '/^\$mariadbRootPwd\s=\s/'   => '$mariadbRootPwd = \'' . $bearsamppBins->getMariadb()->getRootPwd() . '\';'
+                '/^\$mariadbRootUser\s=\s/'  => '$mariadbRootUser = ' . var_export($bearsamppBins->getMariadb()->getRootUser(), true) . ';',
+                '/^\$mariadbRootPwd\s=\s/'   => '$mariadbRootPwd = ' . var_export($bearsamppBins->getMariadb()->getRootPwd(), true) . ';'
             ));
         }
 

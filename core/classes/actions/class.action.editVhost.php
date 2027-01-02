@@ -212,6 +212,13 @@ class ActionEditVhost extends ActionDialogBase
             ];
         }
 
+        if (!Validator::isValidApachePath($values['documentRoot'])) {
+            return [
+                'valid' => false,
+                'error' => sprintf($bearsamppLang->getValue(Lang::APACHE_PATH_NOT_VALID), $values['documentRoot'])
+            ];
+        }
+
         return ['valid' => true];
     }
 

@@ -47,6 +47,19 @@ class Batch
     private static function writeLog($log)
     {
         global $bearsamppRoot;
+
+        // Batch scripts can contain database credentials; never persist them
+        // to the batch log in cleartext.
+        $log = preg_replace(
+            array(
+                '/(--password[= ])(?:"[^"\r\n]*"|\S+)/i',
+                '/(\b(?:MYSQL_PWD|PGPASSWORD)=)(?:"[^"\r\n]*"|\S+)/i',
+                '/(\bpassword\s*=\s*)(?:"[^"\r\n]*"|\S+)/i',
+            ),
+            '$1***',
+            (string)$log
+        );
+
         Log::debug($log, Path::getBatchLogFilePath());
     }
 
@@ -127,11 +140,11 @@ class Batch
         global $bearsamppRoot, $bearsamppCore;
 
         $content = 'PING 1.1.1.1 -n 1 -w 2000 > nul' . PHP_EOL;
-        $content .= '"' . Path::getExeFilePath() . '" -quit -id={bearsampp}' . PHP_EOL;
+        $content .= '"' . Sanitizer::sanitizeQuotedBatchValue(Path::getExeFilePath()) . '" -quit -id={bearsampp}' . PHP_EOL;
         if ($restart) {
             $basename = 'restartApp';
             Log::info('Restart App');
-            $content .= '"' . Path::getPhpExe() . '" "' . Core::isRoot_FILE . '" "' . Action::RESTART . '"' . PHP_EOL;
+            $content .= '"' . Sanitizer::sanitizeQuotedBatchValue(Path::getPhpExe()) . '" "' . Sanitizer::sanitizeQuotedBatchValue(Core::isRoot_FILE) . '" "' . Action::RESTART . '"' . PHP_EOL;
         } else {
             $basename = 'exitApp';
             Log::info('Exit App');
@@ -158,7 +171,7 @@ class Batch
     {
         global $bearsamppBins;
 
-        $result = self::exec('getPearVersion', 'CMD /C "' . $bearsamppBins->getPhp()->getPearExe() . '" -V', 5);
+        $result = self::exec('getPearVersion', 'CMD /C "' . Sanitizer::sanitizeQuotedBatchValue($bearsamppBins->getPhp()->getPearExe()) . '" -V', 5);
         if (is_array($result)) {
             foreach ($result as $row) {
                 if (Str::startsWith($row, 'PEAR Version:')) {
@@ -179,7 +192,7 @@ class Batch
     public static function refreshEnvVars()
     {
         global $bearsamppRoot, $bearsamppCore;
-        self::execStandalone('refreshEnvVars', '"' . Path::getSetEnvExe() . '" -a ' . Registry::APP_PATH_REG_ENTRY . ' "' . Path::formatWindowsPath(Path::getRootPath()) . '"');
+        self::execStandalone('refreshEnvVars', '"' . Sanitizer::sanitizeQuotedBatchValue(Path::getSetEnvExe()) . '" -a ' . Registry::APP_PATH_REG_ENTRY . ' "' . Sanitizer::sanitizeQuotedBatchValue(Path::formatWindowsPath(Path::getRootPath())) . '"');
     }
 
     /**
@@ -194,7 +207,7 @@ class Batch
 
             return;
         }
-        self::exec('initializeMysql', 'CMD /C "' . $path . '/init.bat"', 60);
+        self::exec('initializeMysql', 'CMD /C "' . Sanitizer::sanitizeQuotedBatchValue($path) . '/init.bat"', 60);
     }
 
     /**
@@ -206,9 +219,9 @@ class Batch
     {
         global $bearsamppBins;
 
-        $cmd = '"' . Path::formatWindowsPath($bearsamppBins->getPostgresql()->getCtlExe()) . '" register -N "' . BinPostgresql::SERVICE_NAME . '"';
-        $cmd .= ' -U "LocalSystem" -D "' . Path::formatWindowsPath(Path::getModuleSymlinkPath($bearsamppBins->getPostgresql())) . '\\data"';
-        $cmd .= ' -l "' . Path::formatWindowsPath($bearsamppBins->getPostgresql()->getErrorLog()) . '" -w';
+        $cmd = '"' . Sanitizer::sanitizeQuotedBatchValue(Path::formatWindowsPath($bearsamppBins->getPostgresql()->getCtlExe())) . '" register -N "' . BinPostgresql::SERVICE_NAME . '"';
+        $cmd .= ' -U "LocalSystem" -D "' . Sanitizer::sanitizeQuotedBatchValue(Path::formatWindowsPath(Path::getModuleSymlinkPath($bearsamppBins->getPostgresql()))) . '\\data"';
+        $cmd .= ' -l "' . Sanitizer::sanitizeQuotedBatchValue(Path::formatWindowsPath($bearsamppBins->getPostgresql()->getErrorLog())) . '" -w';
         self::exec('installPostgresqlService', $cmd, true, false);
 
         if (!$bearsamppBins->getPostgresql()->getService()->isInstalled()) {
@@ -231,8 +244,8 @@ class Batch
     {
         global $bearsamppBins;
 
-        $cmd = '"' . Path::formatWindowsPath($bearsamppBins->getPostgresql()->getCtlExe()) . '" unregister -N "' . BinPostgresql::SERVICE_NAME . '"';
-        $cmd .= ' -l "' . Path::formatWindowsPath($bearsamppBins->getPostgresql()->getErrorLog()) . '" -w';
+        $cmd = '"' . Sanitizer::sanitizeQuotedBatchValue(Path::formatWindowsPath($bearsamppBins->getPostgresql()->getCtlExe())) . '" unregister -N "' . BinPostgresql::SERVICE_NAME . '"';
+        $cmd .= ' -l "' . Sanitizer::sanitizeQuotedBatchValue(Path::formatWindowsPath($bearsamppBins->getPostgresql()->getErrorLog())) . '" -w';
         self::exec('uninstallPostgresqlService', $cmd, true, false);
 
         return !$bearsamppBins->getPostgresql()->getService()->isInstalled();
@@ -250,7 +263,7 @@ class Batch
 
             return;
         }
-        self::exec('initializePostgresql', 'CMD /C "' . $path . '/init.bat"', 15);
+        self::exec('initializePostgresql', 'CMD /C "' . Sanitizer::sanitizeQuotedBatchValue($path) . '/init.bat"', 15);
     }
 
     /**
@@ -265,7 +278,7 @@ class Batch
 
             return;
         }
-        self::exec('initializeMariadb', 'CMD /C "' . $path . '/init.bat"', 60);
+        self::exec('initializeMariadb', 'CMD /C "' . Sanitizer::sanitizeQuotedBatchValue($path) . '/init.bat"', 60);
     }
 
     /**
@@ -277,9 +290,14 @@ class Batch
     public static function createSymlink($src, $dest)
     {
         global $bearsamppCore;
-        $src  = Path::formatWindowsPath($src);
-        $dest = Path::formatWindowsPath($dest);
-        self::exec('createSymlink', '"' . Path::getLnExe() . '" --absolute --symbolic --traditional --1023safe "' . $src . '" ' . '"' . $dest . '"', true, false);
+        $src  = Sanitizer::sanitizeQuotedBatchValue(Path::formatWindowsPath($src));
+        $dest = Sanitizer::sanitizeQuotedBatchValue(Path::formatWindowsPath($dest));
+        if ($src === '' || $dest === '') {
+            self::writeLog('-> createSymlink: Refusing empty source or destination path');
+
+            return;
+        }
+        self::exec('createSymlink', '"' . Sanitizer::sanitizeQuotedBatchValue(Path::getLnExe()) . '" --absolute --symbolic --traditional --1023safe "' . $src . '" ' . '"' . $dest . '"', true, false);
     }
 
     /**
@@ -299,7 +317,12 @@ class Batch
 
         // Check if it's a directory symlink
         $isDirectory   = is_dir($link);
-        $formattedLink = Path::formatWindowsPath($link);
+        $formattedLink = Sanitizer::sanitizeQuotedBatchValue(Path::formatWindowsPath($link));
+        if ($formattedLink === '') {
+            self::writeLog('-> removeSymlink: Refusing empty link path');
+
+            return false;
+        }
 
         try {
             // Use different commands based on whether it's a directory or file symlink
@@ -454,6 +477,12 @@ class Batch
     {
         global $bearsamppConfig, $bearsamppWinbinder;
         $result = false;
+
+        // The basename is interpolated into generated temp file paths and logs.
+        $basename = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$basename);
+        if ($basename === '') {
+            $basename = 'batch';
+        }
 
         $resultFile = self::getTmpFile('.tmp', $basename);
         $scriptPath = self::getTmpFile('.bat', $basename);

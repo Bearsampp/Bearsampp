@@ -587,22 +587,34 @@ class BinMariadb extends Module
             'content'  => null,
         );
 
-        $bin         = $this->getExe();
-        $removeLines = 0;
-        $outputFrom  = '';
+        $bin          = $this->getExe();
+        $removeLines  = 0;
+        $outputFrom   = '';
+        $defaultsFile = null;
         if ($cmd == self::CMD_SYNTAX_CHECK) {
             $outputFrom = '2';
         } elseif ($cmd == self::CMD_VARIABLES) {
             $bin = $this->getAdmin();
-            $cmd .= ' --user=' . $this->getRootUser();
-            if ($this->getRootPwd()) {
-                $cmd .= ' --password=' . $this->getRootPwd();
+            // Keep the root password out of the generated .bat and the process
+            // list: pass it through a short-lived client option file instead.
+            $defaultsFile = $this->createClientDefaultsFile($this->getRootUser(), $this->getRootPwd(), 'mariadb');
+            if ($defaultsFile === false) {
+                Log::error('Invalid MariaDB credentials; aborting command line output');
+
+                return $result;
             }
             $removeLines = 2;
         }
 
         if (file_exists($bin)) {
-            $tmpResult = Batch::exec('mariadbGetCmdLineOutput', '"' . $bin . '" ' . $cmd . ' ' . $outputFrom, 5);
+            try {
+                $batchCmd = '"' . Sanitizer::sanitizeQuotedBatchValue($bin) . '"'
+                    . ($defaultsFile !== null ? ' --defaults-extra-file="' . Sanitizer::sanitizeQuotedBatchValue($defaultsFile) . '"' : '')
+                    . ' ' . $cmd . ' ' . $outputFrom;
+                $tmpResult = Batch::exec('mariadbGetCmdLineOutput', $batchCmd, 5);
+            } finally {
+                $this->deleteClientDefaultsFile($defaultsFile);
+            }
             if ($tmpResult !== false && is_array($tmpResult)) {
                 $result['syntaxOk'] = empty($tmpResult) || !Str::contains(trim($tmpResult[count($tmpResult) - 1]), '[ERROR]');
                 for ($i = 0; $i < $removeLines; $i++) {
@@ -610,6 +622,8 @@ class BinMariadb extends Module
                 }
                 $result['content'] = trim(str_replace($bin, '', implode(PHP_EOL, $tmpResult)));
             }
+        } else {
+            $this->deleteClientDefaultsFile($defaultsFile);
         }
 
         return $result;
@@ -838,8 +852,8 @@ class BinMariadb extends Module
             }
 
             if (file_exists($installDbExe)) {
-                $cmd = '"' . Path::formatWindowsPath($installDbExe) . '"';
-                $cmd .= ' --datadir="' . Path::formatWindowsPath($dataDir) . '"';
+                $cmd = '"' . Sanitizer::sanitizeQuotedBatchValue(Path::formatWindowsPath($installDbExe)) . '"';
+                $cmd .= ' --datadir="' . Sanitizer::sanitizeQuotedBatchValue(Path::formatWindowsPath($dataDir)) . '"';
 
                 try {
                     Batch::exec('initializeMariadb', $cmd, 60);

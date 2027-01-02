@@ -462,6 +462,35 @@ class Csrf
     }
 
     /**
+     * Returns a host name that is safe to embed in generated URLs, HTML and JS.
+     *
+     * SERVER_NAME (typically derived from the Host header) must never be echoed
+     * unvalidated: a CSP nonce does not protect code injected into the body of
+     * an inline <script>. Only hosts in the same allowlist used for CSRF and
+     * DNS-rebinding protection are accepted; anything else falls back to
+     * 'localhost'.
+     *
+     * @return string A normalized, allowlisted host name (or 'localhost').
+     */
+    public static function getSafeRequestHost()
+    {
+        $rawHost = isset($_SERVER['SERVER_NAME']) ? (string)$_SERVER['SERVER_NAME'] : 'localhost';
+        $host    = self::normalizeHost($rawHost);
+
+        // Defense in depth: even an allowlist entry must be a plain hostname,
+        // IP address or bracketed IPv6 literal without URL/JS metacharacters.
+        if (preg_match('/^(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:]+\])$/', $host) !== 1) {
+            return 'localhost';
+        }
+
+        if (!self::isHostAllowed($host, self::getAllowedHosts())) {
+            return 'localhost';
+        }
+
+        return $host;
+    }
+
+    /**
      * Checks that an Origin/Referer URL belongs to an allowed host and matches
      * the scheme, host and effective port the request was addressed to.
      *

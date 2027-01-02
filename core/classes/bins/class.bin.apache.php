@@ -810,7 +810,14 @@ class BinApache extends Module
      */
     public function getAliasContent($name, $dest, $allowIndexes = true)
     {
+        if (!is_string($name) || ctype_alnum($name) === false) {
+            throw new InvalidArgumentException('Invalid Apache alias name.');
+        }
+
         $dest = Path::formatUnixPath($dest);
+        if (!Validator::isValidApachePath($dest)) {
+            throw new InvalidArgumentException('Invalid Apache alias destination path.');
+        }
 
         // "FollowSymLinks" is kept because the bin/ tree is reached through symlinks.
         $options = ($allowIndexes ? 'Indexes ' : '') . 'FollowSymLinks MultiViews';
@@ -836,6 +843,9 @@ class BinApache extends Module
         global $bearsamppRoot;
 
         $documentRoot = Path::formatUnixPath($documentRoot);
+        if (!Validator::isValidDomainName($serverName) || !Validator::isValidApachePath($documentRoot)) {
+            throw new InvalidArgumentException('Invalid Apache virtual host name or document root.');
+        }
 
         return '<VirtualHost *:' . $this->getPort() . '>' . PHP_EOL .
             '    ServerAdmin webmaster@' . $serverName . PHP_EOL .

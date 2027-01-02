@@ -72,6 +72,19 @@ class Nssm
     }
 
     /**
+     * Returns the service name restricted to the Windows service name charset.
+     *
+     * Every Nssm command is written verbatim into a .bat file by Batch::exec(),
+     * so the name must not be able to inject arguments or extra commands.
+     *
+     * @return string|false The sanitized service name, or false if invalid.
+     */
+    private function batchServiceName()
+    {
+        return Sanitizer::sanitizeServiceName($this->name);
+    }
+
+    /**
      * Writes a log entry.
      *
      * @param   string  $log  The log message to write.
@@ -115,7 +128,7 @@ class Nssm
     {
         global $bearsamppCore;
 
-        $command = '"' . Path::getNssmExe() . '" ' . $args;
+        $command = '"' . Sanitizer::sanitizeQuotedBatchValue(Path::getNssmExe()) . '" ' . $args;
         $this->writeLogInfo('Cmd: ' . $command);
 
         $result = Batch::exec('nssm', $command, 10);
@@ -150,8 +163,15 @@ class Nssm
         $this->latestStatus = self::STATUS_NA;
         $maxtime            = time() + self::PENDING_TIMEOUT;
 
+        $name = $this->batchServiceName();
+        if ($name === false) {
+            $this->writeLogError('Refusing status command: invalid service name ' . $this->getName());
+
+            return $this->latestStatus;
+        }
+
         while ($this->latestStatus == self::STATUS_NA || $this->isPending($this->latestStatus)) {
-            $exec = $this->exec('status ' . $this->getName());
+            $exec = $this->exec('status ' . $name);
             if ($exec !== false) {
                 if (count($exec) > 1) {
                     $this->latestStatus = self::STATUS_NOT_EXIST;
@@ -199,7 +219,7 @@ class Nssm
         // is stripped of CR/LF and cmd metacharacters before interpolation.
         // Quotes are preserved for AppParameters, which legitimately carries
         // --defaults-file="..." style arguments built by the bin classes.
-        $name         = Sanitizer::sanitizeBatchValue($this->getName());
+        $name         = $this->batchServiceName();
         $binPath      = Sanitizer::sanitizeQuotedBatchValue($this->getBinPath());
         $params       = Sanitizer::sanitizeBatchValue($this->getParams(), true);
         $displayName  = Sanitizer::sanitizeQuotedBatchValue($this->getDisplayName());
@@ -208,7 +228,7 @@ class Nssm
         $envExtra     = Sanitizer::sanitizeBatchValue($this->getEnvironmentExtra());
         $start        = Sanitizer::sanitizeQuotedBatchValue($this->getStart() != null ? $this->getStart() : self::SERVICE_DEMAND_START);
 
-        if ($name === '' || $binPath === '') {
+        if ($name === false || $binPath === '') {
             $this->writeLogError('Refusing to create service: name or binary path is empty after sanitization');
 
             return false;
@@ -287,7 +307,13 @@ class Nssm
         $this->stop();
 
         $this->writeLog('Delete service ' . $this->getName());
-        $exec = $this->exec('remove ' . $this->getName() . ' confirm');
+        $name = $this->batchServiceName();
+        if ($name === false) {
+            $this->writeLogError('Refusing delete command: invalid service name ' . $this->getName());
+
+            return false;
+        }
+        $exec = $this->exec('remove ' . $name . ' confirm');
         if ($exec === false) {
             return false;
         }
@@ -310,7 +336,13 @@ class Nssm
     {
         $this->writeLog('Start service ' . $this->getName());
 
-        $exec = $this->exec('start ' . $this->getName());
+        $name = $this->batchServiceName();
+        if ($name === false) {
+            $this->writeLogError('Refusing start command: invalid service name ' . $this->getName());
+
+            return false;
+        }
+        $exec = $this->exec('start ' . $name);
         if ($exec === false) {
             return false;
         }
@@ -333,7 +365,13 @@ class Nssm
     {
         $this->writeLog('Stop service ' . $this->getName());
 
-        $exec = $this->exec('stop ' . $this->getName());
+        $name = $this->batchServiceName();
+        if ($name === false) {
+            $this->writeLogError('Refusing stop command: invalid service name ' . $this->getName());
+
+            return false;
+        }
+        $exec = $this->exec('stop ' . $name);
         if ($exec === false) {
             return false;
         }

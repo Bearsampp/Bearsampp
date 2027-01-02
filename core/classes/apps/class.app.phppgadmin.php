@@ -115,10 +115,10 @@ class AppPhppgadmin extends Module
         if ($bearsamppBins->getPostgresql()->isEnable()) {
             Util::replaceInFile($this->getConf(), array(
                 '/^\$postgresqlPort\s=\s(\d+)/'  => '$postgresqlPort = ' . $bearsamppBins->getPostgresql()->getPort() . ';',
-                '/^\$postgresqlRootUser\s=\s/'   => '$postgresqlRootUser = \'' . $bearsamppBins->getPostgresql()->getRootUser() . '\';',
-                '/^\$postgresqlRootPwd\s=\s/'    => '$postgresqlRootPwd = \'' . $bearsamppBins->getPostgresql()->getRootPwd() . '\';',
-                '/^\$postgresqlDumpExe\s=\s/'    => '$postgresqlDumpExe = \'' . $bearsamppBins->getPostgresql()->getDumpExe() . '\';',
-                '/^\$postgresqlDumpAllExe\s=\s/' => '$postgresqlDumpAllExe = \'' . $bearsamppBins->getPostgresql()->getDumpAllExe() . '\';',
+                '/^\$postgresqlRootUser\s=\s/'   => '$postgresqlRootUser = ' . var_export($bearsamppBins->getPostgresql()->getRootUser(), true) . ';',
+                '/^\$postgresqlRootPwd\s=\s/'    => '$postgresqlRootPwd = ' . var_export($bearsamppBins->getPostgresql()->getRootPwd(), true) . ';',
+                '/^\$postgresqlDumpExe\s=\s/'    => '$postgresqlDumpExe = ' . var_export($bearsamppBins->getPostgresql()->getDumpExe(), true) . ';',
+                '/^\$postgresqlDumpAllExe\s=\s/' => '$postgresqlDumpAllExe = ' . var_export($bearsamppBins->getPostgresql()->getDumpAllExe(), true) . ';',
             ));
         }
 

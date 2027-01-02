@@ -75,4 +75,50 @@ class Validator
     {
         return filter_var($domainName, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false;
     }
+
+    /**
+     * Validates a directory path before it is embedded in an Apache config.
+     *
+     * Paths are written inside quoted directives such as DocumentRoot and
+     * <Directory "">. A quote, backslash or line break could terminate the
+     * directive and inject arbitrary Apache configuration (new Alias, Require,
+     * LoadModule, ...). Backslashes are normalized to forward slashes by
+     * Path::formatUnixPath() before use, so this checks the normalized form.
+     *
+     * @param   mixed  $path  The path to validate (Windows or normalized form).
+     *
+     * @return bool True if the path is an absolute, config-safe Windows path.
+     */
+    public static function isValidApachePath($path)
+    {
+        if (!is_string($path) || $path === '') {
+            return false;
+        }
+
+        $path = str_replace('\\', '/', $path);
+
+        // Must be a drive-rooted or UNC absolute path.
+        if (preg_match('#^(?:[A-Za-z]:/|//[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)#', $path) !== 1) {
+            return false;
+        }
+
+        // Reject control characters, quotes and metacharacters that could
+        // terminate a quoted directive or start a new one.
+        if (preg_match('/[\x00-\x1F\x7F"<>|^]/', $path) === 1) {
+            return false;
+        }
+
+        // Reject Apache variable interpolation sequences (e.g. ${SRVROOT}) while
+        // allowing literal '$' characters such as Windows administrative shares (C$).
+        if (strpos($path, '${') !== false) {
+            return false;
+        }
+
+        // Reject parent-directory traversal segments.
+        if (preg_match('#(?:^|/)\.\.(?:/|$)#', $path) === 1) {
+            return false;
+        }
+
+        return true;
+    }
 }

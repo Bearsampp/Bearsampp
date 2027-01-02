@@ -106,7 +106,8 @@ class Config
             }
 
             $content = preg_replace('/^' . preg_quote($key, '/') . '\s=\s.*/m', $key . ' = ' . '"' . $value . '"', $content, -1, $count);
-            Log::trace('## ' . $key . ': ' . $value . ' (' . $count . ' replacements done)');
+            $loggedValue = (preg_match('/(?:pwd|password)$/i', $key) === 1) ? '***' : $value;
+            Log::trace('## ' . $key . ': ' . $loggedValue . ' (' . $count . ' replacements done)');
             $this->raw[$key] = $value;
         }
 
